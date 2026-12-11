@@ -49,7 +49,7 @@ Role enforcement is via `role:` middleware in `routes/api.php`, e.g. `Route::mid
 Don't build these — they were deliberately excluded from the approved thesis scope:
 - Hardware integration (body scanners, RFID) — measurements are always manually entered.
 - Offline mode / background sync.
-- Payment gateway for **customer → shop** payments (orders, deposits) — those are tracked only (status + proof), SUTURA doesn't move that money. **Exception, approved by the adviser (2026-11-13):** shop → SUTURA **plan payments** can be paid with GCash online through Xendit (`App\Services\Xendit`, `App\Support\OnlinePlanPayments`, webhook `POST /webhooks/xendit`), with admin refunds; the manual GCash receipt upload stays as the backup. Users only ever see "GCash", never the gateway's name.
+- Payment gateway for **customer → shop** payments (orders, deposits) — those are tracked only (status + proof), SUTURA doesn't move that money. **Exception, approved by the adviser (2026-11-13):** shop → SUTURA **plan payments** can be paid with GCash online through Xendit (`App\Services\Xendit`, `App\Support\OnlinePlanPayments`, webhook `POST /webhooks/xendit`), with admin refunds; the manual GCash receipt upload stays as the backup. Users only ever see "GCash", never the gateway's name. **Second exception, a panel revision (2026-11-30):** customers can pay a shop's order with GCash online. The money lands in SUTURA's Xendit account (`App\Support\OnlineOrderPayments`, table `online_order_payments`); a paid checkout becomes an already-verified `Payment` (`payments.gateway_invoice_id` set) and the admin pays the shop out on Admin → Payouts (Xendit payout to the shop's GCash, or "paid another way"). Payouts are transfers, never revenue. The test API key needs the money-out permission for the payout call; without it the admin marks payouts by hand. Receipt-photo payments stay as the backup. If Xendit approves xenPlatform later, the same checkout can route money straight to each shop's sub-account.
 - Predictive analytics / AI forecasting.
 - Inventory / material stock / purchase orders.
 - Payroll or utility-cost tracking.
@@ -195,3 +195,26 @@ See `sutura-client/DEADLINE.md` for the full migration plan. **A low-stakes dry 
 - Auth (Sanctum Bearer tokens), Queue (`sync`), and Session (`database` driver) are already cross-domain-friendly — nothing to change there at migration time.
 - Do NOT migrate the XAMPP data — it's seed/demo data only (`LocalTestSeeder`); just run `php artisan migrate --seed` fresh against Postgres.
 - The actual disk switch (`UPLOAD_DISK` constant from `'public'` to `'s3'`, and pointing `.env`'s `DB_*` at the real production Supabase project instead of a throwaway test one) is still deliberately deferred to the real September migration — everything above was verified against disposable test infrastructure, not wired into the app's actual default config.
+
+## Due-date counts use the current stage names (2026-12-03)
+
+`AnalyticsController`'s `due_today_count` and `due_this_week_count`, and `$dueJobsActiveStatuses`, only listed the old granular stages (`sewing`, `cutting` and so on). Orders saved under the current names (`production`, `quality_check`, `adjustments`) never showed as due. All three lists now include both sets, so keep them in step. Due-job rows also carry `is_rush` and `garment_category` for the Home "Due this week" table.
+
+## Staff open and finished counts (2026-12-04)
+
+`StaffController::index` sets `active_jobs` and `completed_jobs` for each person. It used to count only `job_order_staff` (production-step assignments), but most orders are assigned only through the order's own `assigned_to`. So a tailor with 13 open orders showed 0. Both sources count now, and each order counts once per person.
+- Open: the order isn't completed, cancelled or rejected. For a step assignment, the step also isn't done.
+- Finished: the order is completed, or their step is done on an order that wasn't cancelled or rejected.
+- Soft-deleted orders are skipped.
+
+## Service garment types (2026-12-05)
+
+`services.garment_categories` is a JSON list of the garment types a service makes: standard ones (`GarmentCategory::SERVICE`: top, bottom, full_set, outerwear, accessories) or the shop's own names, like "Barong" (up to 40 characters). `GarmentCategory::cleanServiceList()` trims it, drops repeats, and turns "Top" or "Set" typed by hand into the standard value. Null means the usual list, for work like alterations.
+- Customer service orders (`customerServiceOrder`): with one type listed, the order gets it. With more, an individual order must pick one of them, or it gets a 422. A package order keeps the usual list.
+- Walk-in and staff orders (`store`) fall back to the service's type only when it lists exactly one and the request sent none. What staff send wins.
+- Job order requests accept `GarmentCategory::allForStore()`: the fixed values plus every name on the shop's services.
+- Measurements: custom names and accessories ask for every measurement, like any type the measurement rules don't know.
+
+## Premium flag on the public shop list (2026-12-05)
+
+`StoreController::publicIndex` sets `is_premium` on each shop it returns, from one `Store::premiumActive()` query for the whole page. The map's shop list shows a Premium badge from it.

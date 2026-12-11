@@ -54,6 +54,9 @@ class StoreServiceRequest extends FormRequest
                 $this->route('store')?->custom_services ?? [],
             ))],
             'service_leaf_type' => $serviceLeafTypeRule,
+            // Standard types or the shop's own names (cleaned in ServiceController).
+            'garment_categories' => ['nullable', 'array', 'max:12'],
+            'garment_categories.*' => ['nullable', 'string', 'max:'.\App\Support\GarmentCategory::CUSTOM_MAX],
             'base_price' => ['nullable', 'numeric', 'min:0'],
             'sale_price' => ['nullable', 'numeric', 'min:0'],
             'sale_starts_at' => ['nullable', 'date'],

@@ -499,7 +499,14 @@ class StoreController extends Controller
         // AVG() (a numeric string, not a float) since it's not a real column
         // Eloquent can cast — publicProfile()/show() round() it per-model for
         // the same reason; do the same here across the paginated collection.
-        $stores->getCollection()->transform(function ($store) {
+        // The map's shop list shows a Premium badge. One query for the whole page.
+        $premiumIds = Store::premiumActive()
+            ->whereIn('id', $stores->getCollection()->pluck('id'))
+            ->pluck('id')
+            ->flip();
+
+        $stores->getCollection()->transform(function ($store) use ($premiumIds) {
+            $store->is_premium = $premiumIds->has($store->id);
             $store->reviews_avg_rating = $store->reviews_avg_rating !== null
                 ? round((float) $store->reviews_avg_rating, 1)
                 : null;

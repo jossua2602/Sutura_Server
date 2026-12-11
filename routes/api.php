@@ -207,6 +207,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/my-orders', [JobOrderTrackingController::class, 'myOrders']);
         Route::get('/my-orders/{jobOrder}', [JobOrderTrackingController::class, 'myOrderDetail']);
         Route::post('/my-orders/{jobOrder}/payments', [\App\Http\Controllers\Api\V1\CustomerPaymentController::class, 'store'])->middleware('throttle:sensitive-writes');
+        // Pay the order with GCash online (checkout), then check the result on the way back.
+        Route::post('/my-orders/{jobOrder}/online-payments', [\App\Http\Controllers\Api\V1\OnlineOrderPaymentController::class, 'store'])->middleware('throttle:sensitive-writes');
+        Route::get('/my-orders/{jobOrder}/online-payments/{onlinePayment}', [\App\Http\Controllers\Api\V1\OnlineOrderPaymentController::class, 'show']);
         // "Report a problem" within 3 days of completion: repair or refund.
         Route::get('/my-orders/{jobOrder}/claims', [\App\Http\Controllers\Api\V1\OrderClaimController::class, 'customerIndex']);
         Route::post('/my-orders/{jobOrder}/claims', [\App\Http\Controllers\Api\V1\OrderClaimController::class, 'customerStore'])->middleware('throttle:sensitive-writes');
@@ -559,6 +562,10 @@ Route::prefix('v1')->group(function () {
 
         // Admin Routes
         Route::prefix('admin')->middleware('role:admin')->group(function () {
+            // Customers' online GCash payments held by SUTURA, and paying each shop its share.
+            Route::get('/order-payouts', [\App\Http\Controllers\Api\V1\Admin\OrderPayoutController::class, 'index']);
+            Route::post('/order-payouts/{onlinePayment}/send', [\App\Http\Controllers\Api\V1\Admin\OrderPayoutController::class, 'send'])->middleware('throttle:sensitive-writes');
+            Route::post('/order-payouts/{onlinePayment}/mark-sent', [\App\Http\Controllers\Api\V1\Admin\OrderPayoutController::class, 'markSent'])->middleware('throttle:sensitive-writes');
             Route::get('/dashboard', [AdminDashboardController::class, 'overview']);
             Route::get('/notifications', [\App\Http\Controllers\Api\V1\Admin\NotificationController::class, 'index']);
             Route::post('/notifications/mark-all-read', [\App\Http\Controllers\Api\V1\Admin\NotificationController::class, 'markAllRead']);

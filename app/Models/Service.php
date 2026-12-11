@@ -40,6 +40,9 @@ class Service extends Model
         // etc, drives Job Order conditional fields) below. See
         // App\Support\CanonicalTaxonomy.
         'service_category', 'showcase_category', 'service_leaf_type',
+        // The garment types it makes (GarmentCategory::SERVICE or the shop's own names).
+        // A customer picks only from these; the pick decides the measurements. Null = the usual list.
+        'garment_categories',
         'base_price', 'sale_price', 'sale_percent', 'sale_starts_at', 'sale_ends_at',
         'estimated_days', 'estimated_days_max', 'min_order_qty', 'is_active', 'custom_fields', 'roster_fields', 'image_url',
         'size_chart_image_url', 'size_chart_columns', 'size_chart_rows',
@@ -69,6 +72,7 @@ class Service extends Model
         'size_chart_image_urls' => 'array',
         'categories' => 'array',
         'service_types' => 'array',
+        'garment_categories' => 'array',
     ];
 
     /**

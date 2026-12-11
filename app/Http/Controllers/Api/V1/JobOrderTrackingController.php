@@ -117,6 +117,8 @@ class JobOrderTrackingController extends Controller
                 'balance' => (float) $jobOrder->balance,
                 'payment_status' => $jobOrder->payment_status,
                 'pending_payment_amount' => (float) $jobOrder->payments->sum('amount'),
+                // "Pay with GCash" (online checkout) is offered when the gateway is set up.
+                'online_gcash_available' => \App\Services\Xendit::configured(),
                 'payment_policy' => $jobOrder->payment_policy,
                 'payment_policy_percent' => $jobOrder->payment_policy_percent,
                 'required_deposit' => round($jobOrder->requiredDepositFraction() * $jobOrder->depositBase(), 2),

@@ -88,10 +88,23 @@ class JobStatusUpdatedNotification extends Notification implements ShouldQueue
         return 'Order '.$this->jobOrder->order_number.': '.$this->jobOrder->fittingMessage();
     }
 
+    /** Accepted: say what to pay to start production when a deposit or full payment is still due. */
+    private function approvedMessage(): string
+    {
+        $no = $this->jobOrder->order_number;
+        $due = $this->jobOrder->amountToStartProduction();
+        if ($due <= 0) {
+            return "Your order ({$no}) has been approved and moved to production.";
+        }
+        $what = $this->jobOrder->requiredDepositFraction() >= 1 ? 'the full amount' : 'the downpayment';
+
+        return "Your order ({$no}) has been accepted. Pay {$what} of ₱".number_format($due, 2).' with GCash in My Orders to start production.';
+    }
+
     private function messages(): array
     {
         return [
-            'approved' => 'Your order ('.$this->jobOrder->order_number.') has been approved and moved to production.',
+            'approved' => $this->approvedMessage(),
             'production' => 'Your order ('.$this->jobOrder->order_number.') is now in production.',
             'quality_check' => 'Your order ('.$this->jobOrder->order_number.') is receiving its quality check.',
             'adjustments' => 'Your order ('.$this->jobOrder->order_number.') is undergoing adjustments after your fitting.',

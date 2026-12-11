@@ -27,6 +27,13 @@ class RegisterRequest extends FormRequest
         return [
             'email.not_regex' => 'Shop logins can\'t be used for a customer account. Sign up with your personal email.',
             'name.regex' => 'Names can only contain letters, spaces, hyphens, apostrophes, and periods.',
+            'birthday.required' => 'Enter your date of birth.',
+            'birthday.date' => 'Enter a valid date of birth.',
+            'birthday.before_or_equal' => 'Enter a valid date of birth.',
+            'birthday.after' => 'Enter a valid date of birth.',
+            'phone.required' => 'Enter your mobile number.',
+            'phone.regex' => 'Enter 11 digits starting with 09, e.g. 09171234567.',
+            'terms.accepted' => 'Agree to the Terms of Service and Privacy Policy to continue.',
         ];
     }
 
@@ -45,7 +52,9 @@ class RegisterRequest extends FormRequest
             // case, a number, and a symbol. Matches ProfileController's
             // password-change rule and the frontend's live checklist.
             'password' => ['required', 'confirmed', Password::defaults()],
-            'phone' => ['nullable', 'string', 'max:20'],
+            'birthday' => ['required', 'date', 'before_or_equal:today', 'after:1900-01-01'],
+            'phone' => ['required', 'string', 'regex:/^09\d{9}$/'],
+            'terms' => ['accepted'],
             // Was `exists:roles,name`, which let anyone POST role=admin and
             // self-register a System Admin account. Self-signup is customers
             // only now: store owners go through /store-applications (admin

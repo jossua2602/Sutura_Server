@@ -175,7 +175,7 @@ class ServiceController extends Controller
                 // sibling item-detail lookup already embeds catalog reviews.
                 'reviews' => fn ($q) => $q->with('user:id,name,profile_picture')->latest(),
             ])
-            ->get(['id', 'name', 'description', 'categories', 'service_types', 'service_category', 'showcase_category', 'service_leaf_type', 'base_price', 'sale_price', 'sale_starts_at', 'sale_ends_at', 'estimated_days', 'estimated_days_max', 'min_order_qty', 'own_fabric_deduction', 'is_active', 'image_url', 'custom_fields', 'size_chart_image_url', 'size_chart_image_urls', 'size_chart_columns', 'size_chart_rows', 'measurement_requirement', 'fitting_requirement', 'payment_policy', 'payment_policy_percent'])
+            ->get(['id', 'name', 'description', 'categories', 'service_types', 'service_category', 'showcase_category', 'service_leaf_type', 'garment_categories', 'base_price', 'sale_price', 'sale_starts_at', 'sale_ends_at', 'estimated_days', 'estimated_days_max', 'min_order_qty', 'own_fabric_deduction', 'is_active', 'image_url', 'custom_fields', 'size_chart_image_url', 'size_chart_image_urls', 'size_chart_columns', 'size_chart_rows', 'measurement_requirement', 'fitting_requirement', 'payment_policy', 'payment_policy_percent'])
             ->each(function (Service $service) use ($store) {
                 // What an online order of this service will ask of the customer
                 // (measurements, fitting, deposit) — service setting, else the shop default.
@@ -255,6 +255,9 @@ class ServiceController extends Controller
         // without having to join against pricing on every read.
         $validated['tags'] = array_column($tiers, 'label');
         $validated = $this->withChartImages($validated);
+        if (array_key_exists('garment_categories', $validated)) {
+            $validated['garment_categories'] = \App\Support\GarmentCategory::cleanServiceList($validated['garment_categories']);
+        }
 
         $service = $store->services()->create($validated);
         $this->syncPricingTiers($service, $tiers);
@@ -276,6 +279,9 @@ class ServiceController extends Controller
         unset($validated['pricing_tiers']);
         $validated['tags'] = array_column($tiers, 'label');
         $validated = $this->withChartImages($validated);
+        if (array_key_exists('garment_categories', $validated)) {
+            $validated['garment_categories'] = \App\Support\GarmentCategory::cleanServiceList($validated['garment_categories']);
+        }
 
         $service->update($validated);
 

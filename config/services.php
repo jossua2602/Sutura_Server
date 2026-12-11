@@ -42,6 +42,8 @@ return [
         'secret_key' => env('XENDIT_SECRET_KEY'),
         'callback_token' => env('XENDIT_CALLBACK_TOKEN'),
         'base_url' => env('XENDIT_BASE_URL', 'https://api.xendit.co'),
+        // Customer → shop GCash payments: SUTURA's cut of each payment before paying the shop out (0 = none).
+        'order_fee_percent' => (float) env('ORDER_PAYMENT_FEE_PERCENT', 0),
     ],
 
     // HeiGIT openrouteservice: road km on shop cards (App\Services\RoadDistance).

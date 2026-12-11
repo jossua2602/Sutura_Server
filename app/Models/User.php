@@ -28,7 +28,7 @@ class User extends Authenticatable
     // exist in Laravel 13, and since the downgrade to 12 PHP silently ignored
     // them: every User::create() threw MassAssignmentException and the
     // password hash was serialized into API responses.
-    protected $fillable = ['name', 'email', 'contact_email', 'password', 'password_set_at', 'phone', 'suki_tag', 'last_seen_at', 'bio', 'experience', 'education', 'skills', 'social_links', 'creations_gallery', 'profile_picture', 'cover_photo', 'sms_opt_out', 'google_id'];
+    protected $fillable = ['name', 'email', 'contact_email', 'password', 'password_set_at', 'phone', 'birthday', 'suki_tag', 'last_seen_at', 'bio', 'experience', 'education', 'skills', 'social_links', 'creations_gallery', 'profile_picture', 'cover_photo', 'sms_opt_out', 'google_id'];
 
     protected $hidden = ['password', 'remember_token', 'google_id'];
 
@@ -48,6 +48,7 @@ class User extends Authenticatable
             'must_change_password' => 'boolean',
             'sms_opt_out' => 'boolean',
             'password' => 'hashed',
+            'birthday' => 'date:Y-m-d',
             'experience' => 'array',
             'education' => 'array',
             'skills' => 'array',

@@ -158,6 +158,7 @@ class PaymentMethodController extends Controller
             ->orderBy('id')
             ->get(['id', 'store_branch_id', 'kind', 'name', 'account_name', 'account_number', 'qr_path', 'instructions']);
 
-        return response()->json(['success' => true, 'data' => $methods]);
+        // online_gcash: orders are paid with SUTURA's GCash checkout after the shop accepts, not with a receipt now.
+        return response()->json(['success' => true, 'data' => $methods, 'online_gcash' => \App\Services\Xendit::configured()]);
     }
 }

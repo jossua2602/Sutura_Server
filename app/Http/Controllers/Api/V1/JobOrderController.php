@@ -470,8 +470,9 @@ class JobOrderController extends Controller
             'individual_measurements' => 'nullable|array',
             'individual_measurements.unit' => 'nullable|in:in,cm',
             'individual_measurements.*' => 'nullable',
-            // Top / Bottom / Full Set…: picked on the measurements step, decides which measurements are asked.
-            'garment_category' => ['nullable', 'string', Rule::in(\App\Support\GarmentCategory::STANDARD)],
+            // Top / Bottom / Set…: picked on the measurements step, decides which measurements are asked.
+            // Checked against the service's own list below, once the service is known.
+            'garment_category' => ['nullable', 'string', 'max:'.\App\Support\GarmentCategory::CUSTOM_MAX],
             'size_breakdown' => 'required_if:order_mode,bulk|array',
             'size_breakdown.*' => 'nullable|integer|min:0|max:500',
             'team_name' => 'nullable|string|max:255',
@@ -561,6 +562,23 @@ class JobOrderController extends Controller
             if (! $package || ! $package->services->contains('id', $service->id)) {
                 return response()->json(['success' => false, 'message' => 'This package is not available to order right now.'], 404);
             }
+        }
+
+        // Garment type: only what the shop listed on the service. One listed = that one.
+        // A package mixes services, and a service with no list keeps the usual choices.
+        $serviceGarments = $package ? [] : ($service->garment_categories ?? []);
+        $garment = $validated['garment_category'] ?? null;
+        if (count($serviceGarments) === 1) {
+            $garment = $serviceGarments[0];
+        } elseif ($serviceGarments !== []) {
+            if ($garment !== null && ! in_array($garment, $serviceGarments, true)) {
+                return response()->json(['success' => false, 'message' => "That garment type isn't offered for this service. Pick one from the list."], 422);
+            }
+            if ($garment === null && $validated['order_mode'] === 'individual') {
+                return response()->json(['success' => false, 'message' => 'Pick a garment type for this order.'], 422);
+            }
+        } elseif ($garment !== null && ! in_array($garment, \App\Support\GarmentCategory::STANDARD, true)) {
+            return response()->json(['success' => false, 'message' => 'Pick a garment type from the list.'], 422);
         }
 
         // Bulk sizes are the service's own size-chart sizes when it has a chart, else XS–3XL.
@@ -761,6 +779,14 @@ class JobOrderController extends Controller
             ->where('kind', 'gcash')
             ->where(fn ($q) => $q->whereNull('store_branch_id')->when($branch, fn ($qq) => $qq->orWhere('store_branch_id', $branch->id)));
 
+        // With online GCash set up, nothing is paid when the order is placed: the customer pays the deposit or the
+        // full amount from My Orders once the shop accepts and confirms the price (no refunds for rejected orders).
+        // Without it, the old way stays: pay the shop's GCash and attach the receipt now.
+        $payAfterAccept = \App\Services\Xendit::configured();
+        if ($payAfterAccept) {
+            $amountDue = 0.0;
+        }
+
         // Payment is due up front but the shop has no GCash account to pay to:
         // the order can't be placed yet (the customer would have nowhere to pay).
         if ($amountDue > 0 && ! (clone $gcashAccounts)->exists()) {
@@ -807,7 +833,8 @@ class JobOrderController extends Controller
             // Only an individual order is measured per person; a bulk batch is counted by size.
             'measurement_source' => $validated['order_mode'] === 'individual' ? ($validated['measurement_source'] ?? null) : null,
             'quantity' => $quantity,
-            'garment_category' => $validated['garment_category'] ?? $service->service_category,
+            // Checked against the service's list above.
+            'garment_category' => $garment ?? $service->service_category,
             'material_source' => $validated['material_source'],
             'total_amount' => $totalAmount,
             'balance' => $totalAmount,
@@ -1222,6 +1249,16 @@ class JobOrderController extends Controller
                 if (empty($validated['garment_category']) && ! empty($catalogItem->category)) {
                     $validated['garment_category'] = $catalogItem->category;
                 }
+            }
+        }
+
+        // Last fallback: a service that makes just one garment type. The form fills it in
+        // too, but staff can change it there, and what they send wins.
+        if (empty($validated['garment_category']) && ! empty($validated['service_id'])) {
+            $serviceGarments = Service::where('store_id', $store->id)->whereKey($validated['service_id'])->value('garment_categories');
+            $serviceGarments = is_string($serviceGarments) ? json_decode($serviceGarments, true) : $serviceGarments;
+            if (is_array($serviceGarments) && count($serviceGarments) === 1) {
+                $validated['garment_category'] = $serviceGarments[0];
             }
         }
 
@@ -2099,6 +2136,8 @@ class JobOrderController extends Controller
                 'payment_method' => $p->payment_method,
                 'reference' => $p->reference,
                 'receipt_path' => $p->receipt_path,
+                // Paid through SUTURA's GCash checkout: confirmed by the gateway, there is no receipt photo.
+                'paid_online' => (bool) $p->gateway_invoice_id,
                 'created_at' => $p->created_at,
                 // Same words the receipts queue uses for appointments / catalog orders.
                 'payment_status' => $p->rejected_at ? 'rejected' : ($p->verified_at ? 'paid' : 'pending'),

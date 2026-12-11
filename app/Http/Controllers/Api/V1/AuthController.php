@@ -77,6 +77,7 @@ class AuthController extends Controller
                 'password' => Hash::make($request->password),
                 'password_set_at' => now(),
                 'phone' => $request->phone ?? $user->phone,
+                'birthday' => $request->birthday,
             ]);
         } else {
             $user = User::create([
@@ -85,6 +86,7 @@ class AuthController extends Controller
                 'password' => Hash::make($request->password),
                 'password_set_at' => now(),
                 'phone' => $request->phone,
+                'birthday' => $request->birthday,
             ]);
         }
 

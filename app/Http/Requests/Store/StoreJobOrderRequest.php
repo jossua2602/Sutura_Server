@@ -120,7 +120,8 @@ class StoreJobOrderRequest extends FormRequest
             'reference_images.*' => ['string', 'max:1000'],
             'reference_link' => ['nullable', 'string', 'max:500', new \App\Rules\SafeLink],
             'material_source' => ['nullable', Rule::in(JobOrder::MATERIAL_SOURCES)],
-            'garment_category' => ['nullable', 'string', \Illuminate\Validation\Rule::in(\App\Support\GarmentCategory::all())],
+            // The fixed types plus the shop's own from its services ("Barong").
+            'garment_category' => ['nullable', 'string', \Illuminate\Validation\Rule::in(\App\Support\GarmentCategory::allForStore($store?->id))],
             'is_rush' => ['nullable', 'boolean'],
             'rush_fee' => ['nullable', 'numeric', 'min:0'],
             'catalog_item_id' => [

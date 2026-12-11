@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
- * The payment gateway behind "Pay with GCash" (plan payments only).
+ * The payment gateway behind "Pay with GCash": shops paying for plans, and customers paying shops for orders.
  *
  * A hosted checkout page (Invoice API) limited to GCash, plus refunds. The secret key
  * stays on the server; nothing from here is ever sent to the browser except the
@@ -71,6 +71,26 @@ class Xendit
             'amount' => round($amount, 2),
             'currency' => 'PHP',
             'reason' => $reason,
+        ], ['Idempotency-key' => $referenceId]);
+    }
+
+    /**
+     * Sends money from SUTURA's balance to a GCash number (paying a shop for its customers' online payments).
+     *
+     * @return array<string, mixed> status: ACCEPTED | REQUESTED | SUCCEEDED | FAILED | CANCELLED
+     */
+    public static function createPayout(string $referenceId, float $amount, string $gcashNumber, string $accountName, string $description): array
+    {
+        return self::send('post', '/v2/payouts', [
+            'reference_id' => $referenceId,
+            'channel_code' => 'PH_GCASH',
+            'channel_properties' => [
+                'account_holder_name' => $accountName,
+                'account_number' => $gcashNumber,
+            ],
+            'amount' => round($amount, 2),
+            'currency' => 'PHP',
+            'description' => $description,
         ], ['Idempotency-key' => $referenceId]);
     }
 

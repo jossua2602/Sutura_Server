@@ -115,21 +115,48 @@ class StaffController extends Controller
         // order showed "2 active jobs" for what was really only 1 actual
         // job. The whole point of this number is "how many distinct jobs is
         // this person on right now," not "how many stage-assignments."
-        $counts = DB::table('job_order_staff')
-            ->whereIn('user_id', $userIds)
-            ->selectRaw('
-                user_id,
-                COUNT(DISTINCT CASE WHEN completed_at IS NULL THEN job_order_id END) as active_jobs,
-                COUNT(DISTINCT CASE WHEN completed_at IS NOT NULL THEN job_order_id END) as completed_jobs
-            ')
-            ->groupBy('user_id')
-            ->get()
-            ->keyBy('user_id');
+        //
+        // A person is "on" an order in two ways, and both count:
+        // - the order's own "Assigned to" (job_orders.assigned_to, kept in sync
+        //   with assigned_staff_id). Most orders are assigned only this way, so
+        //   counting job_order_staff alone showed 0 for staff with 13 open orders.
+        // - a production-step assignment (job_order_staff).
+        // Open: the order isn't completed, cancelled or rejected (and for a step,
+        // the step isn't done). Finished: the order is completed, or their step
+        // is done. An order counts once per person, and never as both.
+        $closed = ['completed', 'cancelled', 'rejected'];
+        $open = [];
+        $done = [];
 
-        $staff->transform(function ($s) use ($counts) {
-            $row = $counts->get($s->user_id);
-            $s->active_jobs = (int) ($row->active_jobs ?? 0);
-            $s->completed_jobs = (int) ($row->completed_jobs ?? 0);
+        DB::table('job_orders')
+            ->whereIn('assigned_to', $userIds)
+            ->whereNull('deleted_at')
+            ->get(['id', 'assigned_to', 'status'])
+            ->each(function ($o) use (&$open, &$done, $closed) {
+                if (! in_array($o->status, $closed, true)) {
+                    $open[$o->assigned_to][$o->id] = true;
+                } elseif ($o->status === 'completed') {
+                    $done[$o->assigned_to][$o->id] = true;
+                }
+            });
+
+        DB::table('job_order_staff')
+            ->join('job_orders', 'job_orders.id', '=', 'job_order_staff.job_order_id')
+            ->whereIn('job_order_staff.user_id', $userIds)
+            ->whereNull('job_orders.deleted_at')
+            ->get(['job_order_staff.user_id', 'job_order_staff.job_order_id', 'job_order_staff.completed_at', 'job_orders.status'])
+            ->each(function ($r) use (&$open, &$done, $closed) {
+                if ($r->completed_at === null && ! in_array($r->status, $closed, true)) {
+                    $open[$r->user_id][$r->job_order_id] = true;
+                } elseif ($r->completed_at !== null && ! in_array($r->status, ['cancelled', 'rejected'], true)) {
+                    $done[$r->user_id][$r->job_order_id] = true;
+                }
+            });
+
+        $staff->transform(function ($s) use ($open, $done) {
+            $mineOpen = $open[$s->user_id] ?? [];
+            $s->active_jobs = count($mineOpen);
+            $s->completed_jobs = count(array_diff_key($done[$s->user_id] ?? [], $mineOpen));
 
             return $s;
         });

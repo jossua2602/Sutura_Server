@@ -14,6 +14,7 @@ class Payment extends Model
         'type',
         'payment_method_id',
         'reference',
+        'gateway_invoice_id',
         'recorded_by',
         'notes',
         'receipt_path',

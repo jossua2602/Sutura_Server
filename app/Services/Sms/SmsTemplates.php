@@ -101,7 +101,10 @@ class SmsTemplates
         if ($stage === 'approved' || $stage === 'production') {
             return [
                 'event' => 'order_approved',
-                'body' => "{$shop}: Good news! Your order {$no} is approved. {$tail}",
+                // Payment still due: say so, since production only starts once it's paid.
+                'body' => $job->amountToStartProduction() > 0
+                    ? "{$shop}: Your order {$no} is accepted. Pay PHP ".number_format($job->amountToStartProduction(), 0, '.', '')." with GCash in My Orders to start. {$tail}"
+                    : "{$shop}: Good news! Your order {$no} is approved. {$tail}",
                 'dedupe' => 'job:'.$job->id.':approved',
             ];
         }

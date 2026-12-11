@@ -332,6 +332,15 @@ class JobOrder extends Model
         return OrderRequirements::depositFraction($this->payment_policy ?? 'deposit', (int) ($this->payment_policy_percent ?? 50));
     }
 
+    /** What the customer still has to pay before production can start (the deposit or full payment), 0 when met. */
+    public function amountToStartProduction(): float
+    {
+        $required = $this->requiredDepositFraction() * $this->depositBase();
+        $paid = (float) $this->total_amount - (float) $this->balance - (float) $this->discount_amount;
+
+        return max(0.0, round($required - $paid, 2));
+    }
+
     public function isRepairOnly(): bool
     {
         if ($this->garment_category === 'alteration_repair') {
